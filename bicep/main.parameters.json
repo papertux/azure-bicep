@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "appDisplayName": {
+      "value": "bicep-workload-identity-app"
+    },
+    "federatedCredentialName": {
+      "value": "github-actions-main"
+    },
+    "federatedIssuer": {
+      "value": "https://token.eks.amazonaws.com"
+    },
+    "federatedAudience": {
+      "value": "sts.amazonaws.com"
+    },
+    "federatedSubject": {
+      "value": "system:serviceaccount:your-namespace:your-service-account"
+    }
+  }
+}

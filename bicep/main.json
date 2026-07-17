@@ -1,0 +1,203 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-08-01/tenantDeploymentTemplate.json#",
+  "languageVersion": "2.0",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.45.15.27210",
+      "templateHash": "14971787154553230370"
+    }
+  },
+  "parameters": {
+    "appDisplayName": {
+      "type": "string",
+      "defaultValue": "bicep-workload-identity-app",
+      "metadata": {
+        "description": "Display name for the Entra application registration."
+      }
+    },
+    "subscriptionId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Subscription ID to grant Reader access to the service principal. Leave empty to skip role assignment."
+      }
+    }
+  },
+  "imports": {
+    "MicrosoftGraph": {
+      "provider": "MicrosoftGraph",
+      "version": "1.0.0"
+    }
+  },
+  "resources": {
+    "appRegistration": {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "app-registration-deployment",
+      "location": "[deployment().location]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "appDisplayName": {
+            "value": "[parameters('appDisplayName')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-08-01/tenantDeploymentTemplate.json#",
+          "languageVersion": "2.0",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.45.15.27210",
+              "templateHash": "16290287689305083724"
+            }
+          },
+          "parameters": {
+            "appDisplayName": {
+              "type": "string",
+              "metadata": {
+                "description": "Display name for the Entra application registration."
+              }
+            }
+          },
+          "imports": {
+            "MicrosoftGraph": {
+              "provider": "MicrosoftGraph",
+              "version": "1.0.0"
+            }
+          },
+          "resources": {
+            "appRegistration": {
+              "import": "MicrosoftGraph",
+              "type": "Microsoft.Graph/applications@v1.0",
+              "properties": {
+                "uniqueName": "[toLower(replace(parameters('appDisplayName'), ' ', '-'))]",
+                "displayName": "[parameters('appDisplayName')]",
+                "signInAudience": "AzureADMyOrg",
+                "web": {
+                  "redirectUris": []
+                }
+              }
+            },
+            "servicePrincipal": {
+              "import": "MicrosoftGraph",
+              "type": "Microsoft.Graph/servicePrincipals@v1.0",
+              "properties": {
+                "appId": "[reference('appRegistration').appId]"
+              },
+              "dependsOn": [
+                "appRegistration"
+              ]
+            }
+          },
+          "outputs": {
+            "appRegistrationId": {
+              "type": "string",
+              "value": "[reference('appRegistration').id]"
+            },
+            "appRegistrationAppId": {
+              "type": "string",
+              "value": "[reference('appRegistration').appId]"
+            },
+            "servicePrincipalId": {
+              "type": "string",
+              "value": "[reference('servicePrincipal').id]"
+            }
+          }
+        }
+      }
+    },
+    "roleAssignment": {
+      "condition": "[not(empty(parameters('subscriptionId')))]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "role-assignment-deployment",
+      "subscriptionId": "[parameters('subscriptionId')]",
+      "location": "[deployment().location]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "principalId": {
+            "value": "[reference('appRegistration').outputs.servicePrincipalId.value]"
+          },
+          "roleAssignmentName": {
+            "value": "[guid(parameters('subscriptionId'), parameters('appDisplayName'), 'Reader')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.45.15.27210",
+              "templateHash": "15144037065416794617"
+            }
+          },
+          "parameters": {
+            "principalId": {
+              "type": "string",
+              "metadata": {
+                "description": "Object ID of the service principal to assign Reader to."
+              }
+            },
+            "roleAssignmentName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name to use for the role assignment."
+              }
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "name": "[parameters('roleAssignmentName')]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'acdd72a7-3385-48ef-bd42-f606fba81ae7')]",
+                "principalId": "[parameters('principalId')]",
+                "principalType": "ServicePrincipal"
+              }
+            }
+          ],
+          "outputs": {
+            "roleAssignmentId": {
+              "type": "string",
+              "value": "[subscriptionResourceId('Microsoft.Authorization/roleAssignments', parameters('roleAssignmentName'))]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "appRegistration"
+      ]
+    }
+  },
+  "outputs": {
+    "appRegistrationId": {
+      "type": "string",
+      "value": "[reference('appRegistration').outputs.appRegistrationId.value]"
+    },
+    "appRegistrationAppId": {
+      "type": "string",
+      "value": "[reference('appRegistration').outputs.appRegistrationAppId.value]"
+    },
+    "servicePrincipalId": {
+      "type": "string",
+      "value": "[reference('appRegistration').outputs.servicePrincipalId.value]"
+    },
+    "roleAssignmentId": {
+      "type": "string",
+      "value": "[if(empty(parameters('subscriptionId')), '', if(not(equals(reference('roleAssignment'), null())), reference('roleAssignment').outputs.roleAssignmentId.value, ''))]"
+    }
+  }
+}
